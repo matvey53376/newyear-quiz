@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Новогодняя викторина 🎄</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #0b1e3f 0%, #1a3a6b 50%, #2d1b4e 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; color: #fff; overflow-x: hidden;
+  }
+  .snow {
+    position: fixed; top: -10px; color: #fff; opacity: .8;
+    animation: fall linear infinite; pointer-events: none; z-index: 0;
+  }
+  @keyframes fall { to { transform: translateY(105vh) rotate(360deg); } }
+  .card {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 480px;
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 24px;
+    padding: 24px 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+    text-align: center;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 8px; }
+  .sub { opacity: .8; font-size: .95rem; margin-bottom: 20px; }
+  .progress {
+    height: 8px; background: rgba(255,255,255,0.15);
+    border-radius: 99px; overflow: hidden; margin-bottom: 20px;
+  }
+  .progress-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffd166, #ef476f);
+    transition: width .3s ease;
+  }
+  .question {
+    font-size: 1.15rem; font-weight: 600; margin-bottom: 18px;
+    min-height: 3.2em; display: flex; align-items: center; justify-content: center;
+  }
+  .answers { display: flex; flex-direction: column; gap: 12px; }
+  .answer {
+    padding: 16px; border-radius: 16px; border: 2px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.06); color: #fff;
+    font-size: 1rem; cursor: pointer; transition: all .15s ease;
+    min-height: 54px;
+  }
+  .answer:active { transform: scale(0.98); }
+  .answer.correct { background: #2ecc71; border-color: #2ecc71; }
+  .answer.wrong   { background: #e74c3c; border-color: #e74c3c; }
+  .answer:disabled { cursor: default; }
+  .hidden { display: none; }
+  .btn {
+    margin-top: 18px; width: 100%; padding: 16px;
+    border: none; border-radius: 16px; font-size: 1.05rem; font-weight: 600;
+    background: linear-gradient(90deg, #ffd166, #ef476f);
+    color: #1a1a2e; cursor: pointer; transition: transform .15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .score { font-size: 2.4rem; font-weight: 800; margin: 12px 0; color: #ffd166; }
+  .msg { font-size: 1.05rem; opacity: .9; margin-bottom: 16px; }
+  .video-wrap {
+    margin: 18px 0; border-radius: 16px; overflow: hidden;
+    aspect-ratio: 16/9; background: #000;
+    box-shadow: 0 0 0 3px rgba(255,209,102,.6), 0 0 30px rgba(255,209,102,.35);
+  }
+  .video-wrap iframe, .video-wrap video { width: 100%; height: 100%; border: none; display: block; }
+  .fallback {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 40%, #ffd166 0%, #ef476f 60%, #2d1b4e 100%);
+    color: #fff; font-weight: 800; font-size: 1.4rem;
+    text-shadow: 0 2px 10px rgba(0,0,0,.4);
+  }
+  .fallback span { font-size: 2.6rem; display: block; margin-bottom: 6px; }
+  .win { animation: pop .6s ease; }
+  @keyframes pop {
+    0% { transform: scale(.6); opacity: 0; }
+    60% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <!-- Старт -->
+  <div id="startScreen">
+    <h1>🎄 Новогодняя викторина</h1>
+    <p class="sub">Ответь на 6 вопросов и узнай, насколько ты готова к Новому году!</p>
+    <button class="btn" onclick="startQuiz()">Начать 🎁</button>
+  </div>
+
+  <!-- Викторина -->
+  <div id="quizScreen" class="hidden">
+    <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="question" id="questionText"></div>
+    <div class="answers" id="answers"></div>
+  </div>
+
+  <!-- Результат -->
+  <div id="resultScreen" class="hidden">
+    <h1 id="resultTitle" class="win">🏆</h1>
+    <div class="score" id="scoreText"></div>
+    <p class="msg" id="resultMsg"></p>
+    <div class="video-wrap" id="videoWrap"></div>
+    <button class="btn" onclick="restart()">Пройти ещё раз 🔄</button>
+  </div>
+</div>
+<script>
+/* ====== ВОПРОСЫ ====== */
+const questions = [
+  { q: "Как зовут главного новогоднего волшебника в России?",
+    answers: ["Дед Мороз", "Санта-Клаус", "Снеговик", "Баба-Яга"], correct: 0 },
+  { q: "В каком городе находится резиденция Деда Мороза?",
+    answers: ["Москва", "Великий Устюг", "Санкт-Петербург", "Казань"], correct: 1 },
+  { q: "Что принято дарить на Новый год?",
+    answers: ["Камни", "Подарки", "Носки", "Книги"], correct: 1 },
+  { q: "Какое дерево — символ Нового года?",
+    answers: ["Берёза", "Дуб", "Ёлка", "Сосна"], correct: 2 },
+  { q: "Сколько раз бьют куранты в Новогоднюю ночь?",
+    answers: ["6", "10", "12", "24"], correct: 2 },
+  { q: "Как называется новогодний персонаж-помощник Деда Мороза?",
+    answers: ["Снегурочка", "Русалочка", "Золушка", "Дюймовочка"], correct: 0 },
+];
+
+/* ====== ВИДЕО-ФИНИШ ====== */
+const VIDEO_URL = "lv_7205916229578525953_20261226152047.mp4";
+
+let current = 0, score = 0, locked = false;
+
+function startQuiz() {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('quizScreen').classList.remove('hidden');
+  current = 0; score = 0;
+  showQuestion();
+}
+
+function showQuestion() {
+  locked = false;
+  const q = questions[current];
+  document.getElementById('progressBar').style.width =
+    ((current) / questions.length * 100) + '%';
+  document.getElementById('questionText').textContent = q.q;
+
+  const box = document.getElementById('answers');
+  box.innerHTML = '';
+  q.answers.forEach((text, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'answer';
+    btn.textContent = text;
+    btn.onclick = () => pick(i, btn);
+    box.appendChild(btn);
+  });
+}
+
+function pick(i, btn) {
+  if (locked) return;
+  locked = true;
+  const q = questions[current];
+  const buttons = document.querySelectorAll('.answer');
+  buttons.forEach(b => b.disabled = true);
+
+  if (i === q.correct) { score++; btn.classList.add('correct'); }
+  else { btn.classList.add('wrong'); buttons[q.correct].classList.add('correct'); }
+
+  setTimeout(() => {
+    current++;
+    if (current < questions.length) showQuestion();
+    else finish();
+  }, 900);
+}
+
+function finish() {
+  document.getElementById('quizScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.remove('hidden');
+  document.getElementById('scoreText').textContent = score + ' / ' + questions.length;
+
+  let title = '🏆 Ты победила!';
+  let msg = 'Ты настоящая новогодняя королева! 🎄';
+  if (score < questions.length) {
+    title = '🎄 Молодец!';
+    msg = 'Ты отлично справилась — Новый год твой! 🎁';
+  }
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultMsg').textContent = msg;
+
+  const wrap = document.getElementById('videoWrap');
+  wrap.innerHTML = '';
+
+  const video = document.createElement('video');
+  video.src = VIDEO_URL;
+  video.controls = true;
+  video.autoplay = true;
+  video.playsInline = true;
+  video.muted = true;
+  video.onerror = () => {
+    wrap.innerHTML = '<div class="fallback"><span>🎁</span>Ты победила!</div>';
+  };
+  wrap.appendChild(video);
+}
+
+function restart() {
+  document.getElementById('resultScreen').classList.add('hidden');
+  document.getElementById('startScreen').classList.remove('hidden');
+}
+
+/* ====== СНЕГ ====== */
+(function makeSnow() {
+  const flakes = ['❄','❅','❆','•'];
+  for (let i = 0; i < 25; i++) {
+    const s = document.createElement('div');
+    s.className = 'snow';
+    s.textContent = flakes[Math.floor(Math.random()*flakes.length)];
+    s.style.left = Math.random()*100 + 'vw';
+    s.style.fontSize = (8 + Math.random()*16) + 'px';
+    s.style.animationDuration = (5 + Math.random()*8) + 's';
+    s.style.animationDelay = (-Math.random()*8) + 's';
+    document.body.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>
